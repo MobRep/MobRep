@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1b19">
+<title>Laporan MoboScan</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest-laporan.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="install.js"></script>
+</head>
+<body>
+<main style="padding-bottom:32px">
+  <header class="top">
+    <div><h1>Laporan MoboScan</h1><p id="time" class="muted small">Memuat data…</p></div>
+  </header>
+  <section class="view">
+    <div id="totals" class="totals"></div>
+    <input id="q" class="field" placeholder="Cari serial atau model">
+    <select id="f" class="field" aria-label="Status"></select>
+    <button id="refresh" class="btn" type="button">Muat ulang</button>
+    <ul id="list" class="list"></ul>
+  </section>
+</main>
+<script>
+const URL_EXEC = 'https://script.google.com/macros/s/AKfycbzrA2XqFWmV-zYYDoOwahEhrsn_Q5PSfuKvUheinJ3IxJcrkNgWJmW3-XPWhPrREVUOEg/exec';
+const KEY = 'moboscan-laporan';
+const STATUS = ['IN', 'OUT', 'OK', 'KANIBAL', 'BALIK RUSAK', 'RMA'];
+const $ = id => document.getElementById(id);
+let data = { items: [], totals: {}, at: '' };
+try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
+const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text || ''; return e; };
+const st = s => 'st-' + String(s).split(' ')[0];
+
+$('f').add(new Option('Semua status', ''));
+STATUS.forEach(s => $('f').add(new Option(s, s)));
+
+function render(note) {
+  const t = data.totals || {}, f = $('f').value, q = $('q').value.trim().toLowerCase();
+  $('time').textContent = note || (data.at ? 'Data per ' + data.at : '');
+  $('totals').innerHTML = '';
+  const tile = (value, label, n, cls) => {
+    const b = el('button', 'tot ' + cls + (value && f === value ? ' on' : ''));
+    b.type = 'button';
+    b.append(el('span', value ? 'n' : 'l', value ? n : label), el('span', value ? 'l' : 'n', value ? label : n));
+    b.onclick = () => { $('f').value = f === value ? '' : value; render(); };
+    $('totals').append(b);
+  };
+  tile('', 'TOTAL BARANG', STATUS.reduce((a, s) => a + (t[s] || 0), 0), 'all');
+  STATUS.forEach(s => tile(s, s, t[s] || 0, st(s)));
+  const rows = data.items.filter(i => (!f || i.status === f) && (i.serial + ' ' + i.model).toLowerCase().includes(q));
+  $('list').innerHTML = '';
+  rows.forEach(i => {
+    const li = el('li', 'item'), r1 = el('div', 'r1');
+    r1.append(el('span', 'sn mono', i.serial), el('span', 'badge ' + st(i.status), i.status));
+    const date = ['Masuk ' + (i.tanggal || '-'), i.tglOut && 'Out ' + i.tglOut, i.tglKembali && 'Kembali ' + i.tglKembali].filter(Boolean).join(', ');
+    li.append(r1, el('div', 'md mono', i.model), el('span', 'ket', i.keterangan), el('div', 'dt', date));
+    $('list').append(li);
+  });
+  if (!rows.length) $('list').append(el('li', 'empty', data.at ? 'Tidak ada barang yang cocok.' : 'Belum ada data. Tekan Muat ulang.'));
+}
+
+async function load() {
+  $('refresh').disabled = true;
+  render('Memuat data…');
+  try {
+    const r = await (await fetch(URL_EXEC + '?action=list&limit=500')).json();
+    if (!r.ok) throw new Error();
+    data = { items: r.items, totals: r.totals, at: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) };
+    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    render();
+  } catch (e) {
+    render('Gagal memuat, cek internet.' + (data.at ? ' Menampilkan data per ' + data.at : ''));
+  }
+  $('refresh').disabled = false;
+}
+$('q').oninput = () => render();
+$('f').onchange = () => render();
+$('refresh').onclick = load;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+load();
+setInterval(() => { if (!document.hidden && !$('refresh').disabled) load(); }, 60000);
+</script>
+</body>
+</html>
