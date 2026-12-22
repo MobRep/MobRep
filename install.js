@@ -25,5 +25,9 @@
     document.body ? go() : addEventListener('DOMContentLoaded', go);
   });
   addEventListener('appinstalled', close);
+  // Desktop: kalau browser tidak memunculkan ajakan, beri petunjuk manual
+  if (!ios && !/android/i.test(navigator.userAgent) && window === top) setTimeout(() => {
+    if (!evt && !bar) show('Untuk memasang di PC: buka di Chrome atau Edge, klik ikon pasang di ujung kolom alamat atau menu ⋮', false);
+  }, 4000);
   if (ios) addEventListener('DOMContentLoaded', () => show('Untuk memasang: tekan Bagikan, lalu “Tambahkan ke Layar Utama”', false));
 })();

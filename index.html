@@ -33,7 +33,14 @@
       <button id="next" class="btn" type="button">Berikutnya ›</button>
     </div>
     </div>
-    <ul id="logs" class="list" hidden></ul>
+    <div id="paneLog" class="view" hidden>
+    <ul id="logs" class="list"></ul>
+    <div id="logPager" style="display:flex;gap:8px;align-items:center">
+      <button id="logPrev" class="btn" type="button">‹ Sebelumnya</button>
+      <span id="logPageText" class="muted small" style="flex:1;text-align:center"></span>
+      <button id="logNext" class="btn" type="button">Berikutnya ›</button>
+    </div>
+    </div>
   </section>
 </main>
 <script>
@@ -41,7 +48,7 @@ const URL_EXEC = 'https://script.google.com/macros/s/AKfycbzrA2XqFWmV-zYYDoOwahE
 const KEY = 'moboscan-laporan';
 const STATUS = ['IN', 'OUT', 'OK', 'KANIBAL', 'BALIK RUSAK', 'RMA'];
 const PER = 20;
-let page = 0;
+let page = 0, logPage = 0;
 const $ = id => document.getElementById(id);
 let data = { items: [], totals: {}, at: '' };
 try { data = JSON.parse(localStorage.getItem(KEY)) || data; } catch (e) {}
@@ -73,7 +80,14 @@ function render(note) {
   $('next').disabled = page === pages - 1;
   $('pager').style.display = pages > 1 ? 'flex' : 'none';
   $('logs').innerHTML = '';
-  (data.logs || []).slice(0, 10).forEach(l => {
+  const logs = data.logs || [];
+  const logPages = Math.max(1, Math.ceil(logs.length / PER));
+  logPage = Math.min(logPage, logPages - 1);
+  $('logPageText').textContent = 'Hal. ' + (logPage + 1) + ' dari ' + logPages;
+  $('logPrev').disabled = logPage === 0;
+  $('logNext').disabled = logPage === logPages - 1;
+  $('logPager').style.display = logPages > 1 ? 'flex' : 'none';
+  logs.slice(logPage * PER, (logPage + 1) * PER).forEach(l => {
     const li = el('li', 'item'), r1 = el('div', 'r1');
     r1.append(el('span', 'sn mono', l.serial), el('span', 'badge ' + st(l.baru), l.baru));
     const when = new Date(l.waktu);
@@ -97,7 +111,7 @@ async function load() {
   try {
     const r = await (await fetch(URL_EXEC + '?action=list&limit=500')).json();
     if (!r.ok) throw new Error();
-    data = { items: r.items, logs: (r.logs || []).slice(0, 10), totals: r.totals, at: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) };
+    data = { items: r.items, logs: r.logs || [], totals: r.totals, at: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
     render();
   } catch (e) {
@@ -108,7 +122,8 @@ async function load() {
 function tab(log) {
   $('paneData').hidden = log;
   $('paneData').style.display = log ? 'none' : '';
-  $('logs').hidden = !log;
+  $('paneLog').hidden = !log;
+  $('paneLog').style.display = log ? '' : 'none';
   $('tabData').style.opacity = log ? '.5' : '1';
   $('tabLog').style.opacity = log ? '1' : '.5';
 }
@@ -117,6 +132,8 @@ $('tabData').onclick = () => tab(false);
 $('tabLog').onclick = () => tab(true);
 $('prev').onclick = () => { page--; render(); $('list').scrollIntoView(); };
 $('next').onclick = () => { page++; render(); $('list').scrollIntoView(); };
+$('logPrev').onclick = () => { logPage--; render(); $('logs').scrollIntoView(); };
+$('logNext').onclick = () => { logPage++; render(); $('logs').scrollIntoView(); };
 $('q').oninput = () => { page = 0; render(); };
 $('f').onchange = () => { page = 0; render(); };
 $('refresh').onclick = load;
