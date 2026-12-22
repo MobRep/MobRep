@@ -1,10 +1,10 @@
-const CACHE = 'moboscan-v7';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'laporan.html', 'manifest-laporan.json', 'install.js'];
+const CACHE = 'laporan-v1';
+const SHELL = ['./', 'index.html', 'style.css', 'install.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('laporan-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // File aplikasi: ambil dari internet dulu (selalu versi terbaru), cadangan dari cache saat offline.
 // Pustaka CDN: cache dulu. Permintaan ke Apps Script tidak disentuh sama sekali.
