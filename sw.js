@@ -1,4 +1,4 @@
-const CACHE = 'laporan-v2';
+const CACHE = 'laporan-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'install.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

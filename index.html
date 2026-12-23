@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c1b19">
-<title>Laporan MoboScan</title>
+<title>Laporan Report Asr Motherboards</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -14,7 +14,7 @@
 <body>
 <main style="padding-bottom:32px">
   <header class="top">
-    <div><h1>Laporan MoboScan</h1><p id="time" class="muted small">Memuat data…</p></div>
+    <div><h1>Laporan Report Asr Mobo</h1><p id="time" class="muted small">Memuat data…</p></div>
   </header>
   <section class="view">
     <div style="display:flex;gap:8px">
@@ -26,6 +26,7 @@
     <input id="q" class="field" placeholder="Cari serial atau model">
     <select id="f" class="field" aria-label="Status"></select>
     <button id="refresh" class="btn" type="button">Muat ulang</button>
+    <button id="excel" class="btn" type="button">Unduh Excel</button>
     <ul id="list" class="list"></ul>
     <div id="pager" style="display:flex;gap:8px;align-items:center">
       <button id="prev" class="btn" type="button">‹ Sebelumnya</button>
@@ -109,7 +110,7 @@ async function load() {
   $('refresh').disabled = true;
   render('Memuat data…');
   try {
-    const r = await (await fetch(URL_EXEC + '?action=list&limit=500')).json();
+    const r = await (await fetch(URL_EXEC + '?action=list&limit=5000')).json();
     if (!r.ok) throw new Error();
     data = { items: r.items, logs: r.logs || [], totals: r.totals, at: new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) };
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
@@ -137,6 +138,33 @@ $('logNext').onclick = () => { logPage++; render(); $('logs').scrollIntoView(); 
 $('q').oninput = () => { page = 0; render(); };
 $('f').onchange = () => { page = 0; render(); };
 $('refresh').onclick = load;
+const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((ok, fail) => {
+  const sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  sc.onload = ok;
+  sc.onerror = () => { sc.remove(); fail(); };
+  document.head.appendChild(sc);
+});
+$('excel').onclick = async () => {
+  if (!data.at) return alert('Data belum dimuat.');
+  try { await loadXlsx(); } catch (e) { return alert('Gagal menyiapkan Excel, cek internet.'); }
+  const f = $('f').value, q = $('q').value.trim().toLowerCase();
+  const wb = XLSX.utils.book_new();
+  const add = (name, head, rows, widths) => {
+    const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+    ws['!cols'] = widths.map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  };
+  add('Data', ['No', 'Serial', 'Model', 'Status', 'Keterangan', 'Tanggal Masuk', 'Tanggal Out', 'Tanggal Kembali'],
+    data.items.filter(i => (!f || i.status === f) && (i.serial + ' ' + i.model).toLowerCase().includes(q))
+      .map((i, n) => [n + 1, i.serial, i.model, i.status, i.keterangan, i.tanggal, i.tglOut, i.tglKembali]),
+    [5, 18, 30, 14, 60, 15, 15, 16]);
+  add('Riwayat', ['Waktu', 'Serial', 'Model', 'Status Lama', 'Status Baru'],
+    (data.logs || []).map(l => [isNaN(new Date(l.waktu)) ? l.waktu : new Date(l.waktu).toLocaleString('id-ID'), l.serial, l.model, l.lama, l.baru]),
+    [22, 18, 30, 14, 14]);
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  XLSX.writeFile(wb, 'Laporan-MoboScan-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+};
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 load();
