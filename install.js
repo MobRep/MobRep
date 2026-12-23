@@ -21,7 +21,7 @@
   }
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); evt = e;
-    const go = () => show('Pasang aplikasi ini di HP Anda', true);
+    const go = () => show('Pasang aplikasi ini di HP atau PC Anda', true);
     document.body ? go() : addEventListener('DOMContentLoaded', go);
   });
   addEventListener('appinstalled', close);
