@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c1b19">
-<title>Laporan Report Asr Motherboards</title>
+<title>Laporan Report Asr Mobo</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -25,6 +25,17 @@
     <div id="totals" class="totals"></div>
     <input id="q" class="field" placeholder="Cari serial atau model">
     <select id="f" class="field" aria-label="Status"></select>
+    <select id="dType" class="field" aria-label="Jenis tanggal">
+      <option value="tanggal">Berdasarkan tanggal masuk</option>
+      <option value="tglOut">Berdasarkan tanggal out</option>
+      <option value="tglKembali">Berdasarkan tanggal kembali</option>
+    </select>
+    <div style="display:flex;gap:8px">
+      <label class="muted small" style="flex:1;min-width:0">Dari<input id="d1" type="date" class="field" style="width:100%;box-sizing:border-box"></label>
+      <label class="muted small" style="flex:1;min-width:0">Sampai<input id="d2" type="date" class="field" style="width:100%;box-sizing:border-box"></label>
+    </div>
+    <button id="dReset" class="btn" type="button">Hapus filter tanggal</button>
+    <div id="found" class="muted small"></div>
     <button id="refresh" class="btn" type="button">Muat ulang</button>
     <button id="excel" class="btn" type="button">Unduh Excel</button>
     <ul id="list" class="list"></ul>
@@ -59,6 +70,17 @@ const st = s => 'st-' + String(s).split(' ')[0];
 $('f').add(new Option('Semua status', ''));
 STATUS.forEach(s => $('f').add(new Option(s, s)));
 
+const inRange = day => {
+  const a = $('d1').value, b = $('d2').value;
+  if (!a && !b) return true;
+  day = String(day || '').slice(0, 10);
+  return !!day && (!a || day >= a) && (!b || day <= b);
+};
+const filtered = () => {
+  const f = $('f').value, q = $('q').value.trim().toLowerCase(), k = $('dType').value;
+  return data.items.filter(i => (!f || i.status === f) && (i.serial + ' ' + i.model).toLowerCase().includes(q) && inRange(i[k]));
+};
+
 function render(note) {
   const t = data.totals || {}, f = $('f').value, q = $('q').value.trim().toLowerCase();
   $('time').textContent = note || (data.at ? 'Data per ' + data.at : '');
@@ -72,7 +94,8 @@ function render(note) {
   };
   tile('', 'TOTAL BARANG', STATUS.reduce((a, s) => a + (t[s] || 0), 0), 'all');
   STATUS.forEach(s => tile(s, s, t[s] || 0, st(s)));
-  const rows = data.items.filter(i => (!f || i.status === f) && (i.serial + ' ' + i.model).toLowerCase().includes(q));
+  const rows = filtered();
+  $('found').textContent = rows.length + ' barang cocok';
   $('list').innerHTML = '';
   const pages = Math.max(1, Math.ceil(rows.length / PER));
   page = Math.min(page, pages - 1);
@@ -138,6 +161,8 @@ $('logNext').onclick = () => { logPage++; render(); $('logs').scrollIntoView(); 
 $('q').oninput = () => { page = 0; render(); };
 $('f').onchange = () => { page = 0; render(); };
 $('refresh').onclick = load;
+['dType', 'd1', 'd2'].forEach(id => { $(id).onchange = () => { page = 0; render(); }; });
+$('dReset').onclick = () => { $('d1').value = $('d2').value = ''; page = 0; render(); };
 const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((ok, fail) => {
   const sc = document.createElement('script');
   sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -148,7 +173,6 @@ const loadXlsx = () => window.XLSX ? Promise.resolve() : new Promise((ok, fail) 
 $('excel').onclick = async () => {
   if (!data.at) return alert('Data belum dimuat.');
   try { await loadXlsx(); } catch (e) { return alert('Gagal menyiapkan Excel, cek internet.'); }
-  const f = $('f').value, q = $('q').value.trim().toLowerCase();
   const wb = XLSX.utils.book_new();
   const add = (name, head, rows, widths) => {
     const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
@@ -156,14 +180,13 @@ $('excel').onclick = async () => {
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
   add('Data', ['No', 'Serial', 'Model', 'Status', 'Keterangan', 'Tanggal Masuk', 'Tanggal Out', 'Tanggal Kembali'],
-    data.items.filter(i => (!f || i.status === f) && (i.serial + ' ' + i.model).toLowerCase().includes(q))
-      .map((i, n) => [n + 1, i.serial, i.model, i.status, i.keterangan, i.tanggal, i.tglOut, i.tglKembali]),
+    filtered().map((i, n) => [n + 1, i.serial, i.model, i.status, i.keterangan, i.tanggal, i.tglOut, i.tglKembali]),
     [5, 18, 30, 14, 60, 15, 15, 16]);
   add('Riwayat', ['Waktu', 'Serial', 'Model', 'Status Lama', 'Status Baru'],
-    (data.logs || []).map(l => [isNaN(new Date(l.waktu)) ? l.waktu : new Date(l.waktu).toLocaleString('id-ID'), l.serial, l.model, l.lama, l.baru]),
+    (data.logs || []).filter(l => inRange(isNaN(new Date(l.waktu)) ? l.waktu : new Date(l.waktu).toLocaleDateString('en-CA'))).map(l => [isNaN(new Date(l.waktu)) ? l.waktu : new Date(l.waktu).toLocaleString('id-ID'), l.serial, l.model, l.lama, l.baru]),
     [22, 18, 30, 14, 14]);
   const d = new Date(), p = n => String(n).padStart(2, '0');
-  XLSX.writeFile(wb, 'Laporan-MoboScan-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+  XLSX.writeFile(wb, 'Laporan-MoboScan-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ($('d1').value || $('d2').value ? '_periode-' + ($('d1').value || 'awal') + '-sd-' + ($('d2').value || 'akhir') : '') + '.xlsx');
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
