@@ -1,6 +1,6 @@
 {
   "id": "laporan.html",
-  "name": "Laporan MoboScan",
+  "name": "Laporan Report Asr Mobo",
   "short_name": "Laporan",
   "start_url": "laporan.html",
   "scope": "laporan.html",
